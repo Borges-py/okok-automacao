@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OKOK: automação de cadastro, popups e Pix
 // @namespace    okok-automacao
-// @version      6.17
+// @version      6.18
 // @description  Três botões: cadastrar, fechar pop-ups e cadastrar o Pix. Funciona em qualquer site com "okok" no domínio.
 // @include      *://*okok*/*
 // @include      http://*okok*/*
@@ -245,6 +245,121 @@
       }
     }
     return fechados ? `${fechados} pop-up(s) fechado(s)` : "Nenhum pop-up aberto";
+  }
+
+  /* ---------- AUTO-LIMPEZA (sempre ligada, portado do Cash Hunters) ---------- */
+  const LIMPEZA_SEMPRE = [
+    '[class^="_Style02_"]','[class^="_carouselBox_"]','#downloadDom','[class*="_pot_container_"]',
+    'div[data-v][class*="menu-button-left"][class*="menu-button"]','.top-noty-bar-frame',
+    '[class*="grid-container item"]','[class*="tournamentBg"]','#credential_picker_iframe',
+    '[class*="cursor-pointer fixed absolute-bottom"]','[class*="appDownload "]',
+    '[class*="w-full m-auto"]','img[src*="website/wheel_show"]','#draggableArea',
+    '#js_banner','.app-download','[class^="_voiceIconBox_"]','[class^="global-live"]','[class*="_live-stream-drag"]',
+    '#js_notice','.menu-float-frame','#credentials-picker-container','[style*="/static/img/jackpot/"]',
+    '[class^="_floatInHome_"]','[class*="_jackpot_"]','[class^="_marquee_"]',
+    '[class^="swiperWarp-"]','.top-libanner-frame','[class^="_banner-container"]',
+    '[class^="_top-download"]','[class^="_footerBox_"]','[class^="warpaa-"]','#jackportNoticeTop',
+    '.vague_mask_dialog','.el-overlay','.bottom-btn-box','.jackpot-box',
+    '#MobileTopDownloadDom','.bg.top-banner-frame','.van-swipe.swipe-box','.filter.maskColor1','.pwaDownload',
+    '.popup','[data-type="MobileBackHomePopup"]',
+    '.anno-dialog','.pop-red-envelopes','.notice-HNE7Y','[class^="_fastList_"]','.marquee',
+    '[data-type="MobileBottomDownloadPopupStyle"]','.nav-top-down-apk','.password-save-dialog',
+    '[data-type="NotiftPopup"]','#orientationMask','[class^="drag-wNihq"]','uni-view.notice','uni-view.jackpot',
+    '[data-type^="MobileCenterDownload"]','uni-view.copyright','uni-view.advertising','uni-view.swiper',
+    '.swiper_box','.top-fixed-box','[class^="_broadcast_"]','[class^="_hk-activities"]','#rotateTip',
+    '.marryImg','.jackpot','.notice.flex','.xiazaippp','.indextongzhu','.headerDownloadBox',
+    '#jackportBannerTop','#rewardRecord_bannerTop','#forumBoard_bannerTop','#forumTopic_bannerTop',
+    '#rewardRecord_bannerBottom','#forumBoard_bannerBottom','#forumTopic_bannerBottom','#jackportBannerBottom',
+    '#jackportNoticeBottom','#floatBannerBottom','[class^="fp-"]','[class^="ts-content-"]',
+    '[data-type="MangoMobileRegisterSuccessDialog"]','[class^="_download-i"]','[class^="_live-player-"]'
+  ];
+  const limpezaProcessada = new WeakSet();
+  function limparSempre() {
+    let n = 0;
+    for (const sel of LIMPEZA_SEMPRE) {
+      let nodes;
+      try { nodes = document.querySelectorAll(sel); } catch { continue; }
+      for (const el of nodes) {
+        if (limpezaProcessada.has(el) || !el.parentNode) continue;
+        try { el.remove(); limpezaProcessada.add(el); n++; } catch {}
+      }
+    }
+    return n;
+  }
+  function autoFecharPopups() {
+    // Popup idioma/moeda: X no overlay pai
+    const langPopup = document.querySelector('[class*="_switchCurrencyLangContainer_"]');
+    if (langPopup) {
+      const overlay = langPopup.closest('.ui-overlay') || langPopup.closest('.ui-popup');
+      const ic = overlay && overlay.querySelector('.ui-dialog-close-box__icon');
+      if (ic) { ic.click(); return; }
+    }
+    // Cancelar "tela cheia" / "experiência de jogo"
+    for (const dlg of document.querySelectorAll('.ui-dialog__main')) {
+      const t = (dlg.textContent || '').toLowerCase();
+      if (!t.includes('tela cheia') && !t.includes('tela inteira') && !t.includes('experiência de jogo')) continue;
+      const btn = [...dlg.querySelectorAll('button')].find(b =>
+        [...b.classList].some(c => c.includes('ui-button')) &&
+        (b.textContent || '').trim().toLowerCase().includes('cancelar')
+      );
+      if (btn) { btn.click(); return; }
+    }
+    // Age box: Sim
+    const ageBox = document.querySelector('div[class^="_age_box_"]');
+    if (ageBox) {
+      const sim = [...ageBox.querySelectorAll('div')].find(b => (b.textContent || '').trim() === 'Sim');
+      if (sim) { sim.click(); return; }
+    }
+    // BRA close
+    const bra = document.querySelector('img[src*="/images/poster/"]');
+    if (bra) {
+      const close = document.querySelector('img[src*="_Close_bai"]');
+      if (close) { close.click(); return; }
+    }
+  }
+  function removeModalsIndesejados() {
+    for (const modal of document.querySelectorAll('.ui-overlay.wg-fixed-no-desktop')) {
+      const popup = modal.querySelector('.ui-popup') || modal;
+      const cls = [...popup.classList];
+      const txt = popup.textContent || '';
+      const ruim = (
+        cls.some(c => c.includes('_modal_') && !c.includes('_main-recharge_')) ||
+        cls.some(c => c.includes('_hasBtn_')) ||
+        cls.some(c => c.includes('_find-us_')) ||
+        cls.some(c => c.includes('_download_')) ||
+        cls.some(c => c.includes('_bottom_')) ||
+        cls.some(c => c.includes('_distributed')) ||
+        (cls.includes('ui-dialog') && txt.includes('Nome de usuário existente')) ||
+        popup.querySelector('[class^="_btns_"]')
+      );
+      if (ruim && !limpezaProcessada.has(modal)) {
+        try { modal.remove(); limpezaProcessada.add(modal); } catch {}
+      }
+    }
+  }
+  function bloquearFullscreen() {
+    document.addEventListener('fullscreenchange', () => {
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    }, { passive: true });
+  }
+  let autoLimpezaLigada = true;
+  function tickLimpeza() {
+    if (!autoLimpezaLigada) return;
+    try { limparSempre(); autoFecharPopups(); removeModalsIndesejados(); } catch {}
+  }
+  function iniciarAutoLimpeza() {
+    bloquearFullscreen();
+    tickLimpeza();
+    let lastRun = 0;
+    const obs = new MutationObserver((muts) => {
+      const now = performance.now();
+      if (now - lastRun < 10) return;
+      lastRun = now;
+      if (!muts.some(m => m.addedNodes.length > 0)) return;
+      tickLimpeza();
+    });
+    try { obs.observe(document.body, { childList: true, subtree: true }); } catch {}
+    setInterval(tickLimpeza, 1500);
   }
 
   /* ---------- 3. PIX ---------- */
@@ -570,7 +685,11 @@
   painel.append(abrirDados);
   botoes.push(abrirDados);
 
-  const montar = () => document.body && document.body.append(painel);
+  const montar = () => {
+    if (!document.body) return;
+    document.body.append(painel);
+    iniciarAutoLimpeza();
+  };
   if (document.body) montar();
   else document.addEventListener("DOMContentLoaded", montar);
 })();
