@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OKOK: automação de cadastro, popups e Pix
 // @namespace    okok-automacao
-// @version      6.15
+// @version      6.16
 // @description  Três botões: cadastrar, fechar pop-ups e cadastrar o Pix. Funciona em qualquer site com "okok" no domínio.
 // @include      *://*okok*/*
 // @include      http://*okok*/*
@@ -309,16 +309,30 @@
     return teclasDisponiveis();
   }
   async function fecharTecladoNumerico() {
-    // O teclado tem um botão "esconder" (.ui-number-keyboard-key--extra). Clicar nele
-    // fecha e desvincula do campo atual — necessário pra rebind num novo campo.
+    // Estratégia 1: blur do elemento ativo (quem recebe o teclado agora)
+    try { document.activeElement?.blur?.(); } catch {}
+    await pausa(150);
+    if (!teclasDisponiveis()) return;
+    // Estratégia 2: clicar no botão ⌨ esconder (se existir)
     const esconder = $$(".ui-number-keyboard-key--extra").filter(visivel)[0];
-    if (esconder) {
-      clicarRobusto(esconder);
-      await pausa(400);
-    }
-    // Fallback: click fora de qualquer campo
-    document.body.click();
-    await pausa(200);
+    if (esconder) { clicarRobusto(esconder); await pausa(400); }
+    if (!teclasDisponiveis()) return;
+    // Estratégia 3: clicar num ponto neutro bem acima (fora de qualquer campo)
+    const neutro = document.elementFromPoint(10, 10) || document.documentElement;
+    try {
+      neutro.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
+      neutro.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
+      neutro.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
+      neutro.click();
+    } catch {}
+    await pausa(400);
+    // Estratégia 4: toque fora (pros listeners touch)
+    try {
+      const t = { identifier: 1, target: document.documentElement, clientX: 10, clientY: 10, pageX: 10, pageY: 10 };
+      document.documentElement.dispatchEvent(new TouchEvent("touchstart", { bubbles: true, cancelable: true, touches: [t], targetTouches: [t], changedTouches: [t] }));
+      document.documentElement.dispatchEvent(new TouchEvent("touchend", { bubbles: true, cancelable: true, touches: [], targetTouches: [], changedTouches: [t] }));
+    } catch {}
+    await pausa(300);
   }
   async function focarCampoSenha(indice) {
     const campos = $$(".ui-password-input").filter(visivel);
