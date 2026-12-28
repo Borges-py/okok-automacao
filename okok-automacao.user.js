@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OKOK: automação de cadastro, popups e Pix
 // @namespace    okok-automacao
-// @version      6.14
+// @version      6.15
 // @description  Três botões: cadastrar, fechar pop-ups e cadastrar o Pix. Funciona em qualquer site com "okok" no domínio.
 // @include      *://*okok*/*
 // @include      http://*okok*/*
@@ -308,15 +308,31 @@
     await pausa(ms);
     return teclasDisponiveis();
   }
+  async function fecharTecladoNumerico() {
+    // O teclado tem um botão "esconder" (.ui-number-keyboard-key--extra). Clicar nele
+    // fecha e desvincula do campo atual — necessário pra rebind num novo campo.
+    const esconder = $$(".ui-number-keyboard-key--extra").filter(visivel)[0];
+    if (esconder) {
+      clicarRobusto(esconder);
+      await pausa(400);
+    }
+    // Fallback: click fora de qualquer campo
+    document.body.click();
+    await pausa(200);
+  }
   async function focarCampoSenha(indice) {
     const campos = $$(".ui-password-input").filter(visivel);
     if (!campos[indice]) throw new Error("Campo de senha #" + (indice + 1) + " não achado");
     const campo = campos[indice];
     campo.scrollIntoView?.({ block: "center" });
-    await pausa(300);
-    // Esc pra limpar estado anterior
-    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-    await pausa(300);
+    await pausa(200);
+    // Se o teclado estiver aberto (do campo anterior), fecha primeiro pra desvincular
+    if (teclasDisponiveis()) {
+      await fecharTecladoNumerico();
+      // Espera o teclado fechar de verdade
+      await esperar(() => !teclasDisponiveis(), 1500);
+      await pausa(300);
+    }
     const li = campo.querySelector("li");
     const ul = campo.querySelector("ul");
     const getXY = (el) => {
