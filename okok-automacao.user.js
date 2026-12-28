@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OKOK: automação de cadastro, popups e Pix
 // @namespace    okok-automacao
-// @version      6.16
+// @version      6.17
 // @description  Três botões: cadastrar, fechar pop-ups e cadastrar o Pix. Funciona em qualquer site com "okok" no domínio.
 // @include      *://*okok*/*
 // @include      http://*okok*/*
@@ -402,17 +402,14 @@
       await focarCampoSenha(0);
       await digitarPinNoCampoAtivo();
     });
-    // Pausa maior pra Vue terminar a transição depois dos 6 dígitos
-    await pausa(1200);
-    await passo("Confirmando senha de saque", async () => {
-      await focarCampoSenha(1);
-      await digitarPinNoCampoAtivo();
-    });
-    await passo("Salvando senha", () => {
-      const btn = porTexto("Confirmar", "button") || porTexto("Salvar", "button");
-      if (!btn) throw new Error("Botão Confirmar não encontrado");
-      clicar(btn);
-    }, () => !visivel(porTextoContem("Senha de Saque")));
+    // SEMI-AUTO: o site bloqueia cliques sintéticos pra focar o campo 2 (isTrusted check).
+    // Script pausa aqui e espera o usuário completar o 2º campo + Confirmar manualmente.
+    aviso.style.background = "#d97706";
+    aviso.textContent = `➜ Digite ${dados.senhaSaque} no 2º campo e clique Confirmar. Script segue sozinho depois.`;
+    const saiuSenha = await esperar(() => !visivel(porTextoContem("Senha de Saque")), 90000);
+    aviso.style.background = "#2b2438";
+    if (!saiuSenha) throw new Error("Tempo esgotado esperando senha de saque");
+    await pausa(600);
     return true;
   }
   async function pedirSenhaSeNecessario() {
