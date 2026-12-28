@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OKOK: automação de cadastro, popups e Pix
 // @namespace    okok-automacao
-// @version      6.13
+// @version      6.14
 // @description  Três botões: cadastrar, fechar pop-ups e cadastrar o Pix. Funciona em qualquer site com "okok" no domínio.
 // @include      *://*okok*/*
 // @include      http://*okok*/*
@@ -279,9 +279,9 @@
     if (aba) { clicar(aba.closest("[class*='ui-tab']") || aba); await pausa(500); }
   }
   async function digitarPinNoCampoAtivo() {
-    // Espera o teclado aparecer (pode demorar após focar)
-    const okTeclado = await esperar(() => visivel($(".ui-number-keyboard__body")), 3000);
-    if (!okTeclado) throw new Error("Teclado numérico não apareceu");
+    // Espera as teclas 0-9 aparecerem (mais robusto que esperar o body)
+    const okTeclado = await esperar(teclasDisponiveis, 3000);
+    if (!okTeclado) throw new Error("Teclas do teclado não encontradas");
     // Digita (sem apagar antes — campo começa vazio)
     const teclas = $$(".ui-number-keyboard-key").filter((k) =>
       !k.classList.contains("ui-number-keyboard-key--delete") &&
@@ -294,11 +294,19 @@
     }
     return true;
   }
-  // Confirma que o teclado abriu E continua aberto após X ms (não é flash)
-  async function tecladoEstavel(ms = 400) {
-    if (!visivel($(".ui-number-keyboard__body"))) return false;
+  // Teclado está disponível se as teclas 0-9 estão visíveis e clicáveis
+  function teclasDisponiveis() {
+    const teclas = $$(".ui-number-keyboard-key").filter((k) => {
+      if (!visivel(k)) return false;
+      const t = k.textContent.trim();
+      return /^\d$/.test(t);
+    });
+    return teclas.length >= 10;
+  }
+  async function tecladoEstavel(ms = 300) {
+    if (!teclasDisponiveis()) return false;
     await pausa(ms);
-    return visivel($(".ui-number-keyboard__body"));
+    return teclasDisponiveis();
   }
   async function focarCampoSenha(indice) {
     const campos = $$(".ui-password-input").filter(visivel);
